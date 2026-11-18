@@ -18,8 +18,9 @@
 
 ## Ответы и ошибки
 
-- `2xx` после durable persistence/recognized duplicate.
-- `400/422` schema validation; `401/403` ingest identity/scope; `409` несовместимый дубль; `429` bounded throttle, Retry-After; `503` storage unavailable.
+- Приём асинхронный. `202` с `receipt_id` (`IngestAck`) или `receipt_ids` (`AlertmanagerAck`, по одной на алерт пачки) отдаётся после подтверждения брокера (publisher confirm), а не после создания инцидента. Без подтверждения `202` нет.
+- Дедупликация, несовместимый дубль и создание инцидента — после приёма; их итог виден в квитанции `GET /api/v1/ingest/receipts/{receipt_id}`, а не в ответе приёма.
+- `401` ключ неверен, отозван или истёк; `403` у ключа нет scope; `413` тело больше 256 KiB; `422` схема или проект и окружение не совпадают с привязкой ключа; `429` + `Retry-After` лимит проекта или очередь полна; `503` брокер не подтвердил или недоступна зависимость.
 - В `error.details` только безопасная информация, никакого stack trace/credentials.
 
 Эти поля и форматы следует генерировать из [Public OpenAPI](openapi/main-public.openapi.yaml) + точных JSON Schema; живые consumer/provider тесты обязаны проверить, что реально используемый Alertmanager payload соответствует принятому mapping.

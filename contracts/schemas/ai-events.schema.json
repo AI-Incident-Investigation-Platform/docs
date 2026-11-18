@@ -2357,22 +2357,22 @@
     },
     "IngestAck": {
       "type": "object",
+      "description": "Факт принят брокером. Результат обработки — квитанция в GET /api/v1/ingest/receipts/{receipt_id}.",
       "properties": {
-        "accepted": {
-          "type": "boolean"
-        },
-        "deduplicated": {
-          "type": "boolean"
-        },
-        "resource_id": {
+        "receipt_id": {
           "type": "string",
           "format": "uuid"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "queued"
+          ]
         }
       },
       "required": [
-        "accepted",
-        "deduplicated",
-        "resource_id"
+        "receipt_id",
+        "status"
       ],
       "additionalProperties": false
     },
@@ -2867,27 +2867,25 @@
     },
     "AlertmanagerAck": {
       "type": "object",
+      "description": "Алерты пачки приняты брокером; по одной квитанции на алерт, в порядке пачки. Повтор той же пачки возвращает те же receipt_ids.",
       "properties": {
-        "accepted_count": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "deduplicated_count": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "incident_ids": {
+        "receipt_ids": {
           "type": "array",
           "items": {
             "type": "string",
             "format": "uuid"
           }
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "queued"
+          ]
         }
       },
       "required": [
-        "accepted_count",
-        "deduplicated_count",
-        "incident_ids"
+        "receipt_ids",
+        "status"
       ],
       "additionalProperties": false
     },
