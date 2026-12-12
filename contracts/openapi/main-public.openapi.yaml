@@ -867,6 +867,142 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ProjectPatch'
+    delete:
+      tags: [Projects]
+      summary: Request permanent project deletion
+      operationId: requestProjectDeletion
+      description: Only a project owner can start deletion. The project remains deleting until all data owners acknowledge cleanup.
+      parameters:
+      - $ref: '#/components/parameters/ProjectConfigProjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                confirm_slug: {type: string, minLength: 1, maxLength: 80}
+              required: [confirm_slug]
+              additionalProperties: false
+      responses:
+        '202': {$ref: '#/components/responses/ProjectDeletionOutput'}
+        default: {$ref: '#/components/responses/ProjectConfigError'}
+  /api/v1/projects/{project_id}/deletion:
+    parameters:
+    - $ref: '#/components/parameters/ProjectConfigProjectId'
+    get:
+      tags: [Projects]
+      summary: Read project deletion progress
+      operationId: getProjectDeletion
+      description: Owners can read ongoing progress. After deletion, the original requester can read the receipt for up to seven days.
+      responses:
+        '200': {$ref: '#/components/responses/ProjectDeletionOutput'}
+        default: {$ref: '#/components/responses/ProjectConfigError'}
+  /api/v1/projects/{project_id}/config:
+    parameters:
+    - $ref: '#/components/parameters/ProjectConfigProjectId'
+    get:
+      tags: [Projects]
+      summary: Read the project's latest alert configuration
+      operationId: getProjectConfig
+      description: Requires project.read. Version 0 is the default configuration; applied_version is null when application is not confirmed.
+      responses:
+        '200':
+          description: Project configuration
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProjectAlertConfig'}
+        default: {$ref: '#/components/responses/ProjectConfigError'}
+  /api/v1/projects/{project_id}/budgets:
+    parameters:
+    - $ref: '#/components/parameters/ProjectConfigProjectId'
+    get:
+      tags: [Projects]
+      summary: Read project alert budgets
+      operationId: getProjectBudgets
+      description: Requires project.read.
+      responses:
+        '200': {$ref: '#/components/responses/ProjectBudgetsOutput'}
+        default: {$ref: '#/components/responses/ProjectConfigError'}
+    put:
+      tags: [Projects]
+      summary: Replace project alert budgets
+      operationId: replaceProjectBudgets
+      description: Requires project.manage. Fields omitted from the replacement use their defaults.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProjectAlertBudgets'}
+      responses:
+        '200': {$ref: '#/components/responses/ProjectBudgetsOutput'}
+        default: {$ref: '#/components/responses/ProjectConfigError'}
+  /api/v1/projects/{project_id}/alert-rules:
+    parameters:
+    - $ref: '#/components/parameters/ProjectConfigProjectId'
+    get:
+      tags: [Projects]
+      summary: List alert rules
+      operationId: listProjectAlertRules
+      description: Requires project.read.
+      responses:
+        '200':
+          description: Alert rules
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/ProjectAlertRule'}
+        default: {$ref: '#/components/responses/ProjectConfigError'}
+    post:
+      tags: [Projects]
+      summary: Create an alert rule
+      operationId: createProjectAlertRule
+      description: Requires project.manage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProjectAlertRuleWrite'}
+      responses:
+        '201': {$ref: '#/components/responses/ProjectAlertRuleOutput'}
+        default: {$ref: '#/components/responses/ProjectConfigError'}
+  /api/v1/projects/{project_id}/alert-rules/{rule_id}:
+    parameters:
+    - $ref: '#/components/parameters/ProjectConfigProjectId'
+    - name: rule_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    get:
+      tags: [Projects]
+      summary: Read an alert rule
+      operationId: getProjectAlertRule
+      description: Requires project.read.
+      responses:
+        '200': {$ref: '#/components/responses/ProjectAlertRuleOutput'}
+        default: {$ref: '#/components/responses/ProjectConfigError'}
+    patch:
+      tags: [Projects]
+      summary: Update an alert rule
+      operationId: updateProjectAlertRule
+      description: Requires project.manage. Omitted fields are unchanged; only environment_id may be cleared.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProjectAlertRuleFields'}
+      responses:
+        '200': {$ref: '#/components/responses/ProjectAlertRuleOutput'}
+        default: {$ref: '#/components/responses/ProjectConfigError'}
+    delete:
+      tags: [Projects]
+      summary: Delete an alert rule
+      operationId: deleteProjectAlertRule
+      description: Requires project.manage.
+      responses:
+        '204': {description: Alert rule deleted}
+        default: {$ref: '#/components/responses/ProjectConfigError'}
   /api/v1/projects/{project_id}/api-tokens:
     get:
       tags:
@@ -1621,12 +1757,12 @@ paths:
         schema:
           type: string
       description: 'P1: configured/traced edges only; do not imply discovery is part of MVP'
-  /api/v1/deployments:
+  /api/v1/projects/{project_id}/deployments:
     get:
       tags:
       - Deployments
-      summary: Search deployments
-      operationId: get_api_v1_deployments
+      summary: Search deployments in project
+      operationId: get_api_v1_projects_project_id_deployments
       responses:
         '200':
           description: Success
@@ -1642,25 +1778,36 @@ paths:
                 $ref: '#/components/schemas/Problem'
       parameters:
       - name: project_id
-        in: query
-        required: false
+        in: path
+        required: true
         schema:
           type: string
+          format: uuid
       - name: environment_id
         in: query
         required: false
         schema:
           type: string
+          format: uuid
       - name: service_id
         in: query
         required: false
         schema:
           type: string
+          format: uuid
       - name: cursor
         in: query
         required: false
         schema:
           type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 50
   /api/v1/services/{service_id}/deployments:
     get:
       tags:
@@ -1692,6 +1839,14 @@ paths:
         required: false
         schema:
           type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 50
   /api/v1/deployments/{deployment_id}:
     get:
       tags:
@@ -1883,6 +2038,15 @@ paths:
         schema:
           type: string
           format: uuid
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          maxLength: 200
+        description: >-
+          Optional. Same key+same body returns the stored incident view without
+          applying the transition again; same key+different body -> 409.
       requestBody:
         required: true
         content:
@@ -1894,6 +2058,19 @@ paths:
       tags:
       - Incidents
       summary: Evidence-backed ordered incident timeline
+      description: >-
+        Requires project.read. With report.read, returns the full timeline.
+        Without report.read, returns only incident.created, incident.updated,
+        incident.resolved, incident.reopened, investigation.created,
+        investigation.finished and review.created milestones. Milestone titles
+        are generated by the server; description is empty, service_ids is empty,
+        source is {"source_type":"manual"} and causality is observed.
+        AI/Review text and diagnostic source links are never included in this
+        projection, even for an entry with a technical event_type.
+        Filtering is applied before pagination, and permissions are checked
+        again on every page.
+      x-required-permissions: [project.read]
+      x-optional-permissions: [report.read]
       operationId: get_api_v1_incidents_incident_id_timeline
       responses:
         '200':
@@ -1925,6 +2102,7 @@ paths:
       tags:
       - Incidents
       summary: Human review history
+      x-required-permissions: [report.read]
       operationId: get_api_v1_incidents_incident_id_reviews
       responses:
         '200':
@@ -1971,6 +2149,16 @@ paths:
         schema:
           type: string
           format: uuid
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          maxLength: 200
+        description: >-
+          Optional. Same key+same body returns the stored review without new
+          records; same key+different body -> 409; without the key every call
+          appends a distinct review.
       requestBody:
         required: true
         content:
@@ -2188,6 +2376,8 @@ paths:
       tags:
       - AI output
       summary: Paginated ordered event replay for WebSocket recovery
+      description: Requires report.read, including replay used by WebSocket subscriptions.
+      x-required-permissions: [report.read]
       operationId: get_api_v1_investigations_investigation_id_events
       responses:
         '200':
@@ -2350,9 +2540,10 @@ paths:
       parameters:
       - name: project_id
         in: query
-        required: false
+        required: true
         schema:
           type: string
+          format: uuid
       - name: environment_id
         in: query
         required: false
@@ -2766,7 +2957,126 @@ paths:
             schema:
               $ref: '#/components/schemas/AlertmanagerWebhook'
 components:
+  responses:
+    ProjectDeletionOutput:
+      description: Project deletion progress or completed receipt
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ProjectDeletionProgress'}
+    ProjectConfigError:
+      description: Project not found, insufficient permissions, or invalid input
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    ProjectAlertRuleOutput:
+      description: Alert rule
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ProjectAlertRule'}
+    ProjectBudgetsOutput:
+      description: Project alert budgets
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ProjectAlertBudgets'}
   schemas:
+    ProjectDeletionProgress:
+      type: object
+      properties:
+        project_id: {type: string, format: uuid}
+        lifecycle_version: {type: integer, minimum: 1}
+        status: {type: string, enum: [deleting, deleted]}
+        started_at: {type: string, format: date-time}
+        participants:
+          type: array
+          items:
+            type: object
+            properties:
+              service: {type: string}
+              status: {type: string, enum: [pending, done]}
+              attempts: {type: integer, minimum: 1}
+              last_error: {type: [string, 'null']}
+            required: [service, status, attempts, last_error]
+      required: [project_id, lifecycle_version, status, started_at, participants]
+    ProjectAlertSeverity:
+      type: string
+      enum: [critical, high, medium, low]
+    ProjectAlertRuleFields:
+      type: object
+      properties:
+        environment_id: {type: [string, 'null'], format: uuid}
+        name: {type: string, minLength: 1, maxLength: 160}
+        match:
+          type: object
+          properties:
+            labels:
+              type: object
+              additionalProperties: {type: string}
+            severity_at_least:
+              anyOf:
+              - $ref: '#/components/schemas/ProjectAlertSeverity'
+              - type: 'null'
+        correlation:
+          type: object
+          properties:
+            keys:
+              type: array
+              items: {type: string}
+            window_seconds: {type: integer, minimum: 60, maximum: 86400}
+          required: [keys, window_seconds]
+        autostart:
+          type: object
+          properties:
+            enabled: {type: boolean}
+            cooldown_seconds: {type: integer, minimum: 0}
+            min_severity: {$ref: '#/components/schemas/ProjectAlertSeverity'}
+          required: [enabled, cooldown_seconds, min_severity]
+        priority: {type: integer}
+    ProjectAlertRuleWrite:
+      allOf:
+      - $ref: '#/components/schemas/ProjectAlertRuleFields'
+      - required: [name, match, correlation, autostart, priority]
+    ProjectAlertRule:
+      allOf:
+      - $ref: '#/components/schemas/ProjectAlertRuleWrite'
+      - type: object
+        properties:
+          id: {type: string, format: uuid}
+          project_id: {type: string, format: uuid}
+          created_at: {type: string, format: date-time}
+          updated_at: {type: string, format: date-time}
+        required: [id, project_id, created_at, updated_at]
+    ProjectAlertBudgets:
+      type: object
+      properties:
+        max_investigations_per_day: {type: integer, minimum: 0, default: 100}
+        max_incidents_per_hour: {type: integer, minimum: 0, default: 10000}
+        agent_budget:
+          type: object
+          properties:
+            max_steps: {type: integer, minimum: 1, maximum: 20, default: 20}
+            max_tool_calls: {type: integer, minimum: 1, maximum: 40, default: 40}
+            timeout_seconds: {type: integer, minimum: 1, maximum: 1200, default: 1200}
+    ProjectAlertConfig:
+      type: object
+      properties:
+        project_id: {type: string, format: uuid}
+        version: {type: integer, minimum: 0}
+        applied_version: {type: [integer, 'null'], minimum: 1}
+        rules:
+          type: array
+          items: {$ref: '#/components/schemas/ProjectAlertRule'}
+        budgets: {$ref: '#/components/schemas/ProjectAlertBudgets'}
+        services:
+          type: array
+          items:
+            type: object
+            properties:
+              id: {type: string, format: uuid}
+              external_names:
+                type: array
+                items: {type: string}
+            required: [id, external_names]
+      required: [project_id, version, applied_version, rules, budgets, services]
     UUID:
       type: string
       format: uuid
@@ -2804,6 +3114,11 @@ components:
               type: string
             details:
               type: object
+              properties:
+                errors:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/ErrorDetail'
               additionalProperties: true
       description: Единый JSON error envelope для public/internal API; details sanitized
     LoginRequest:
@@ -2946,11 +3261,9 @@ components:
           minLength: 1
           maxLength: 120
         environment_id:
-          type:
-          - string
-          - 'null'
+          type: string
           format: uuid
-          description: Bind the token to one environment of the project
+          description: Each new token belongs to exactly one environment of the project
         scopes:
           type: array
           minItems: 1
@@ -2965,6 +3278,7 @@ components:
           description: Must be in the future; null — no expiry
       required:
       - name
+      - environment_id
       additionalProperties: false
     ApiTokenIssued:
       type: object
@@ -2985,13 +3299,24 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ApiToken'
-        next_cursor:
-          type:
-          - string
-          - 'null'
+        page:
+          type: integer
+          minimum: 1
+        per_page:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+        pages:
+          type: integer
+          minimum: 0
       required:
       - items
-      - next_cursor
+      - page
+      - per_page
+      - total
+      - pages
       additionalProperties: false
     ProjectWrite:
       type: object
@@ -3465,6 +3790,7 @@ components:
           $ref: '#/components/schemas/SourceLink'
         title:
           type: string
+          maxLength: 300
         summary:
           type: string
         excerpt:
@@ -3511,6 +3837,7 @@ components:
           format: uuid
         title:
           type: string
+          maxLength: 300
         explanation:
           type: string
         status:
@@ -3564,8 +3891,10 @@ components:
           description: UTC, RFC3339 timestamp
         event_type:
           type: string
+          maxLength: 64
         title:
           type: string
+          maxLength: 300
         description:
           type: string
         service_ids:
@@ -3595,6 +3924,24 @@ components:
       additionalProperties: false
     RCAReport:
       type: object
+      allOf:
+      - if:
+          properties:
+            outcome:
+              const: completed
+          required: [outcome]
+        then:
+          properties:
+            root_cause:
+              type: string
+              minLength: 1
+              pattern: '\S'
+            evidence_ids:
+              type: array
+              minItems: 1
+              items:
+                type: string
+                format: uuid
       properties:
         id:
           type: string
@@ -4654,6 +5001,57 @@ components:
       - receipt_id
       - status
       additionalProperties: false
+    IngestReceipt:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - alert
+          - deployment
+        status:
+          type: string
+          enum:
+          - queued
+          - stored
+          - duplicate
+          - rejected
+        reason:
+          type:
+          - string
+          - 'null'
+        resource_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        incident_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        received_at:
+          type: string
+          format: date-time
+          description: UTC, RFC3339 timestamp
+        processed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - id
+      - kind
+      - status
+      - reason
+      - resource_id
+      - incident_id
+      - received_at
+      - processed_at
+      additionalProperties: false
     Settings:
       type: object
       properties:
@@ -4697,13 +5095,24 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Project'
-        next_cursor:
-          type:
-          - string
-          - 'null'
+        page:
+          type: integer
+          minimum: 1
+        per_page:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+        pages:
+          type: integer
+          minimum: 0
       required:
       - items
-      - next_cursor
+      - page
+      - per_page
+      - total
+      - pages
       additionalProperties: false
     EnvironmentsPage:
       type: object
@@ -4712,13 +5121,24 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Environment'
-        next_cursor:
-          type:
-          - string
-          - 'null'
+        page:
+          type: integer
+          minimum: 1
+        per_page:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+        pages:
+          type: integer
+          minimum: 0
       required:
       - items
-      - next_cursor
+      - page
+      - per_page
+      - total
+      - pages
       additionalProperties: false
     ServicesPage:
       type: object
@@ -4727,13 +5147,24 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Service'
-        next_cursor:
-          type:
-          - string
-          - 'null'
+        page:
+          type: integer
+          minimum: 1
+        per_page:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+        pages:
+          type: integer
+          minimum: 0
       required:
       - items
-      - next_cursor
+      - page
+      - per_page
+      - total
+      - pages
       additionalProperties: false
     DeploymentsPage:
       type: object
@@ -4742,13 +5173,24 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Deployment'
-        next_cursor:
-          type:
-          - string
-          - 'null'
+        page:
+          type: integer
+          minimum: 1
+        per_page:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+        pages:
+          type: integer
+          minimum: 0
       required:
       - items
-      - next_cursor
+      - page
+      - per_page
+      - total
+      - pages
       additionalProperties: false
     IncidentsPage:
       type: object
@@ -5283,16 +5725,27 @@ components:
       additionalProperties: false
       required:
       - items
-      - next_cursor
+      - page
+      - per_page
+      - total
+      - pages
       properties:
         items:
           type: array
           items:
             $ref: '#/components/schemas/UserProfile'
-        next_cursor:
-          type:
-          - string
-          - 'null'
+        page:
+          type: integer
+          minimum: 1
+        per_page:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+        pages:
+          type: integer
+          minimum: 0
     UsersList:
       type: object
       additionalProperties: false
@@ -5541,4 +5994,9 @@ components:
       type: http
       scheme: bearer
       bearerFormat: service JWT or opaque token
-  parameters: {}
+  parameters:
+    ProjectConfigProjectId:
+      name: project_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}

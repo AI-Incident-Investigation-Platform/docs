@@ -736,7 +736,8 @@
           "$ref": "#/$defs/SourceLink"
         },
         "title": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 300
         },
         "summary": {
           "type": "string"
@@ -798,7 +799,8 @@
           "format": "uuid"
         },
         "title": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 300
         },
         "explanation": {
           "type": "string"
@@ -868,10 +870,12 @@
           "description": "UTC, RFC3339 timestamp"
         },
         "event_type": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "title": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 300
         },
         "description": {
           "type": "string"
@@ -1048,7 +1052,8 @@
             "properties": {
               "root_cause": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "pattern": "\\S"
               },
               "evidence_ids": {
                 "type": "array",
@@ -3194,7 +3199,8 @@
         "properties": {
           "root_cause": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "pattern": "\\S"
           },
           "evidence_ids": {
             "type": "array",

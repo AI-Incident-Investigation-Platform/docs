@@ -30,6 +30,16 @@ Frontend открывает `wss://<same-origin>/ws/v1/events`; браузер �
 ## Security/limits
 
 - На subscribe и publish сервер проверяет membership и RBAC.
+- Подписка `project` требует `project.read`. В `incidents.live` с этим правом
+  выдаются только `incident.created` и `incident.updated`; все остальные
+  типы, включая Review и AI, дополнительно требуют `report.read`,
+  даже если пришли на общий ключ проекта. Ключ расследования всегда требует
+  `report.read`, независимо от типа сообщения.
+- Подписка `investigation`, её live-доставка и REST replay требуют
+  `report.read`. Право перепроверяется перед доставкой; после его отзыва
+  project-подписка может получать обычные изменения инцидента, но не
+  материалы отчёта. REST timeline соблюдает ту же границу:
+  без `report.read` остаются только обезличенные технические вехи.
 - `project_id` в websocket-пакете не даёт дополнительных прав.
 - Bounded per-client queue; slow consumers disconnect, replay через REST.
 - Unknown type/version → reject/diagnostic, не падение reducer.

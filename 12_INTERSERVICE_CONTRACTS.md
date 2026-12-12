@@ -41,6 +41,8 @@
 
 `details` опционален, только санитизированный и типизированный. `401` unauthenticated, `403` forbidden/scope, `404` not_found (без раскрытия чужого ресурса), `409` state_conflict/idempotency_conflict, `422` validation_error, `429` rate_limited/busy (`Retry-After`), `502/503` dependency_unavailable, `504` upstream_timeout. Ошибка транспорта не меняет доменный статус без явной серверной транзакции.
 
+При ошибке валидации полей `details.errors` содержит элементы `{"field":"body.title","message":"Field required"}`. `field` — путь через точку; значения, переданные клиентом, в детали не включаются.
+
 ## 3. Авторизация Browser ↔ API
 
 Цепочка **email → одноразовый шестизначный код на почту → сессия в HttpOnly-куках**. Пароля нет; регистрация (новая почта) и вход (зарегистрированная) — разные запросы кода, аккаунт создаётся при успешной проверке кода регистрации. Подробно — [AUTH_BOUNDARY.md](contracts/AUTH_BOUNDARY.md).
@@ -75,7 +77,7 @@
 
 | Метод | Путь | Когда | Ответ / правило |
 |---|---|---|---|
-| GET | `/api/v1/overview?project_id=...` | Overview | aggregated bounded summary |
+| GET | `/api/v1/overview?project_id=...` | Overview | Сводка одного проекта, `project_id` обязателен |
 | GET | `/api/v1/incidents?project_id=...&status=...&limit=25&cursor=...` | список | `{items,next_cursor}` |
 | POST | `/api/v1/incidents` | ручное создание | `201 Incident` |
 | GET | `/api/v1/incidents/{id}` | карточка | `200 Incident`, `latest_investigation_id` nullable |
@@ -89,9 +91,15 @@
 | GET | `/api/v1/investigations/{id}/hypotheses` | view | до 3 hypotheses |
 | GET | `/api/v1/investigations/{id}/evidence` | view | Evidence collection |
 | GET | `/api/v1/evidence/{id}` | evidence detail | sanitized excerpt + verified locator |
-| GET | `/api/v1/incidents/{id}/timeline` | view | ordered entries |
+| GET | `/api/v1/incidents/{id}/timeline` | view | `project.read`: обезличенные технические вехи; с `report.read` — полные записи |
 | GET | `/api/v1/investigations/{id}/report` | RCA | `200` terminal report, `404` если нет отчёта |
 | GET/POST | `/api/v1/incidents/{id}/reviews` | human decision | GET history; POST `201 Review` |
+
+Review, AI-события, Evidence и RCA читаются с `report.read`; `review.write`
+не даёт чтения чужих Review. Ограничения одинаковы для REST, WS live и
+replay, включая project-подписку. Детали проекции timeline —
+в [public OpenAPI](contracts/openapi/main-public.openapi.yaml), граница
+доступа — в [AUTH_BOUNDARY](contracts/AUTH_BOUNDARY.md).
 
 ### Пример Start от браузера
 
@@ -236,6 +244,24 @@ Origin: https://<same-origin>
 ```
 
 For `completed`, `report.root_cause` and evidence references required by validation. For `failed/timed_out/canceled`, `report` may be null; partial sanitized evidence is allowed. Idempotent result `(investigation_id, status)` but terminal **immutable**: competing terminal outcomes → 409 conflict and audit; first committed terminal state wins.
+
+Для текущего Main Backend обязательны полные типизированные RCA, Hypothesis,
+Evidence, TimelineEntry и SourceLink из машинных схем. Сокращённый
+`report={summary}` не принимается. `completed` и `inconclusive` требуют RCA;
+у ошибочных terminal-статусов `report=null`. `report.outcome` совпадает
+со статусом callback. Вложенные incident/investigation ID совпадают
+с конвертом, ID артефактов не повторяются внутри коллекции, ссылки RCA,
+Hypothesis и Evidence разрешаются внутри этого итогового bundle.
+Неизвестные ссылки и чужие родительские ID — `422` без фиксации итога.
+Та же проверка применяется к result readback. Технические ограничения
+хранилища отражены в схемах: заголовки артефактов до 300 символов,
+timeline `event_type` до 64; гипотез не больше трёх.
+
+Конверт события использует закрытый список `InvestigationEvent.type`.
+`data` пока остаётся JSON-object: детальные discriminated payloads
+машинная схема ещё не задаёт, их нужно согласовать при адаптации AI.
+Валидация формы и ссылок не доказывает истинность диагноза или то, что
+AI действительно получил указанные данные из диагностических источников.
 
 **Result recovery:** `GET AI /internal/v1/investigations/{id}/result` after missed callback (on reconnect/reconciliation). Main persists result and acknowledges; AI retains durable result until Main confirms. **Retry investigation = new investigation UUID**, never reuse terminal attempt.
 

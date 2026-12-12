@@ -8,6 +8,11 @@
 
 Достоверный `project_id`, `environment_id`, `service_ids` **не** берутся напрямую из недоверенного body. Они определяются по server-side привязке ingest key/route/labels, с allowlist. Endpoint закрыт ingest identity (ключ/HMAC proxy), не браузерным Bearer; запрещено логировать ключи. Если применяется HMAC — подпись должна включать timestamp и body hash, ограниченное окно времени, replay detection; нельзя проверять подпись после парсинга и пересериализации JSON.
 
+Каждый новый `X-Ingest-Key` привязан к одному окружению. Для Alertmanager
+окружение берётся из ключа; для алертов и выкаток AIIP окружение в теле
+должно совпасть с окружением ключа. Старый ключ без привязки остаётся
+в списке, но для приёма нужно выпустить новый с выбранным окружением.
+
 ## Ingest/dedup
 
 - Факт имеет `source` + `source_event_id`; unique по (ingest identity, source, source_event_id), одинаковый replay отдаёт тот же результат.

@@ -1,5 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Project subscriptions require project.read. On incidents.live only incident.created and incident.updated are public project notifications. Investigation-route events and all other event types, including Review and AI material, additionally require report.read regardless of routing key. Investigation subscriptions and replay require report.read. Permissions are checked again at delivery.",
   "$defs": {
     "Incident": {
       "type": "object",

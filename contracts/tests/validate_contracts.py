@@ -20,8 +20,19 @@ def fail(message):
     ERRORS.append(str(message))
 
 
+def unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f'Duplicate JSON key: {key}')
+        result[key] = value
+    return result
+
+
 def readj(path):
-    return json.loads(path.read_text(encoding='utf-8'))
+    return json.loads(
+        path.read_text(encoding='utf-8'), object_pairs_hook=unique_json_object
+    )
 
 
 def collect_refs(node, prefix='#/components/schemas/'):
@@ -164,6 +175,62 @@ for stale in ('get_container_status','get_container_events'):
     if stale in catalog.get('tools',{}):fail(f'Obsolete MCP name still exposed: {stale}')
 for name in ('search_logs','query_prometheus','get_trace','get_pod_status','get_pod_events'):
     if name not in catalog.get('tools',{}):fail(f'Required MCP tool missing: {name}')
+
+# AI artifact text must fit the provider's persistence columns in every bundle.
+rca_schema = readj(PACK / 'schemas/rca-report.schema.json')
+rca_policy = rca_schema.get('allOf')
+if not rca_policy:
+    fail('Completed RCA must require a root cause and Evidence references')
+report_validator = Draft202012Validator(rca_schema, format_checker=FormatChecker())
+report_sample = readj(PACK / 'examples/rca-report.json')
+report_sample.update(
+    outcome='completed',
+    root_cause='Observed failure',
+    evidence_ids=['00000000-0000-4000-8000-000000000001'],
+)
+if not report_validator.is_valid(report_sample):
+    fail('Completed RCA validation baseline is invalid')
+for field, value in (('root_cause', None), ('root_cause', '   '), ('evidence_ids', [])):
+    if report_validator.is_valid({**report_sample, field: value}):
+        fail(f'Completed RCA must reject {field}={value!r}')
+artifact_limits = (
+    ('Evidence', 'title', 300),
+    ('Hypothesis', 'title', 300),
+    ('TimelineEntry', 'title', 300),
+    ('TimelineEntry', 'event_type', 64),
+)
+for file in PACK.glob('schemas/*.json'):
+    definitions = readj(file).get('$defs', {})
+    if 'RCAReport' in definitions and definitions['RCAReport'].get('allOf') != rca_policy:
+        fail(f'{file.name}: RCA completion policy differs from canonical schema')
+    for name, field, limit in artifact_limits:
+        if name in definitions:
+            actual = definitions[name]['properties'][field].get('maxLength')
+            if actual != limit:
+                fail(f'{file.name}: {name}.{field} maxLength must be {limit}')
+for filename, spec in openapis.items():
+    definitions = spec['components']['schemas']
+    if 'RCAReport' in definitions and definitions['RCAReport'].get('allOf') != rca_policy:
+        fail(f'{filename}: RCA completion policy differs from canonical schema')
+    for name, field, limit in artifact_limits:
+        if name in definitions:
+            actual = definitions[name]['properties'][field].get('maxLength')
+            if actual != limit:
+                fail(f'{filename}: {name}.{field} maxLength must be {limit}')
+
+# Report material must not become public through timeline, Review or replay.
+public_paths = openapis['main-public.openapi.yaml']['paths']
+timeline = public_paths['/api/v1/incidents/{incident_id}/timeline']['get']
+if timeline.get('x-required-permissions') != ['project.read']:
+    fail('Timeline must require project.read')
+if timeline.get('x-optional-permissions') != ['report.read']:
+    fail('Full timeline must additionally require report.read')
+for path in (
+    '/api/v1/incidents/{incident_id}/reviews',
+    '/api/v1/investigations/{investigation_id}/events',
+):
+    if public_paths[path]['get'].get('x-required-permissions') != ['report.read']:
+        fail(f'{path}: report material must require report.read')
 
 # Machine-readable contracts must not contain old deployment/source terms or obsolete auth body.
 for file in [*PACK.glob('openapi/*.yaml'),*PACK.glob('schemas/*.json'),*PACK.glob('mcp/*.json')]:
