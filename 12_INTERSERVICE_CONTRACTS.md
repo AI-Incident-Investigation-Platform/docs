@@ -21,7 +21,8 @@
 - Все идентификаторы сущностей в публичном API: UUID строкой; UI-номер `INC-1042` — отдельное `display_key`, не UUID и не ключ БД.
 - Поля `snake_case`; значения enum `lower_snake_case`; UTC RFC3339 со смещением `Z`.
 - `Content-Type: application/json`; trace/request correlation: `X-Request-ID` (UUID или валидный opaque), W3C `traceparent` где применимо.
-- Пагинация: `{ "items": [...], "next_cursor": null }`; `limit` 1–100 (baseline), cursor opaque; сортировка только allowlisted.
+- Пагинация: `{ "items": [...], "next_cursor": null }`; `limit` 1–100 (baseline), cursor opaque; сортировка только allowlisted. Поиск пользователей и списки проектов, окружений, сервисов, API-токенов и выкаток используют `page` (от 1) и `per_page`, возвращают `items`, `page`, `per_page`, `total`, `pages`. Поиск: 20 по умолчанию, максимум 50; остальные: 50 и 200.
+- `notifications` → `projects`: `GET /internal/v1/acl/recipients?project_id=<uuid>`, служебный JWT `aud=projects`, `projects.acl.read`, только клиент `notifications`. Ответ `200` без кеширования: `{"acl_version":1,"user_ids":["<uuid>"]}` из одного снимка БД. Для отсутствующего или удаляемого проекта — версия 0 и пустой список. Ошибки авторизации — 401/403. При недоступности получатель повторяет обработку события.
 - `PATCH` меняет только явно определённые поля. Не принимать клиентские `status`, `confidence`, `reviewer_id` в произвольной записи.
 - Public write API: header `Idempotency-Key` (строка 16–128 символов; рекомендуемый UUID) для Start/Retry/Review/ingest, где обозначено. Дедуп по actor+operation+key+fingerprint; совпавший key с другим payload → 409 `idempotency_conflict`.
 - Не передавать секреты интеграций, сырые access/refresh token, пароли, OTP, chain-of-thought, скрытые prompts ни в HTTP response, ни в событиях.
@@ -78,7 +79,9 @@
 | Метод | Путь | Когда | Ответ / правило |
 |---|---|---|---|
 | GET | `/api/v1/overview?project_id=...` | Overview | Сводка одного проекта, `project_id` обязателен |
-| GET | `/api/v1/incidents?project_id=...&status=...&limit=25&cursor=...` | список | `{items,next_cursor}` |
+| GET | `/api/v1/incidents?project_id=...&status=...&limit=25&cursor=...` | список | `project_id` обязателен, ответ `{items,next_cursor}` |
+| GET | `/api/v1/investigations?project_id=...` | список расследований проекта | `project_id` обязателен, ответ `{items,next_cursor}` |
+| GET | `/api/v1/telemetry/traces` | поиск трасс | Обязательны `project_id`, `environment_id`, `service_id`, `from`, `to`; `cursor` необязателен |
 | POST | `/api/v1/incidents` | ручное создание | `201 Incident` |
 | GET | `/api/v1/incidents/{id}` | карточка | `200 Incident`, `latest_investigation_id` nullable |
 | PATCH | `/api/v1/incidents/{id}/status` | resolve/reopen | `200 Incident`; только авторизованный человек |
