@@ -245,15 +245,66 @@
         }
       }
     },
+    "SubscribeInbox": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action", "topic", "subscription_id"],
+      "properties": {
+        "action": {"const": "subscribe"},
+        "topic": {"const": "inbox"},
+        "subscription_id": {"type": "string", "minLength": 1, "maxLength": 64}
+      }
+    },
+    "ResyncRequired": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "reason"],
+      "properties": {
+        "type": {"const": "resync_required"},
+        "reason": {"enum": ["gap", "overflow", "broker_lost"]}
+      }
+    },
+    "InboxChanged": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "unread_count"],
+      "properties": {
+        "type": {"const": "inbox.changed"},
+        "unread_count": {"type": "integer", "minimum": 0}
+      }
+    },
+    "ExportNotice": {
+      "type": "object",
+      "required": ["type", "project_id", "export_id", "requested_by", "file_id", "error"],
+      "properties": {
+        "type": {"enum": ["export.completed", "export.failed"]},
+        "project_id": {"type": "string", "format": "uuid"},
+        "export_id": {"type": "string", "format": "uuid"},
+        "requested_by": {"type": "string", "format": "uuid"},
+        "file_id": {"type": ["string", "null"], "format": "uuid"},
+        "error": {"type": ["string", "null"]}
+      }
+    },
+    "DocumentNotice": {
+      "type": "object",
+      "required": ["type", "project_id", "document_id", "kind", "title", "version"],
+      "properties": {
+        "type": {"enum": ["document.created", "document.changed", "document.deleted"]},
+        "project_id": {"type": "string", "format": "uuid"},
+        "document_id": {"type": "string", "format": "uuid"},
+        "kind": {"type": "string"},
+        "title": {"type": "string"},
+        "version": {"type": "integer", "minimum": 1}
+      }
+    },
     "SubscriptionAck": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "type",
-        "subscription_id",
-        "investigation_id",
-        "last_sequence"
-      ],
+      "required": ["type", "subscription_id"],
+      "dependentRequired": {
+        "investigation_id": ["last_sequence"],
+        "last_sequence": ["investigation_id"]
+      },
       "properties": {
         "type": {
           "const": "subscription.ack"
@@ -362,6 +413,11 @@
     }
   },
   "oneOf": [
+    {"$ref": "#/$defs/SubscribeInbox"},
+    {"$ref": "#/$defs/ResyncRequired"},
+    {"$ref": "#/$defs/InboxChanged"},
+    {"$ref": "#/$defs/ExportNotice"},
+    {"$ref": "#/$defs/DocumentNotice"},
     {
       "$ref": "#/$defs/SubscribeInvestigation"
     },

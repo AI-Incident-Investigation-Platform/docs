@@ -10,12 +10,33 @@ Frontend открывает `wss://<same-origin>/ws/v1/events`; браузер �
 
 - `{"action":"subscribe","topic":"investigation","subscription_id":"sub-001","investigation_id":"<uuid>","after_sequence":12}`
 - `{"action":"subscribe","topic":"project","subscription_id":"project-001","project_id":"<uuid>"}`
+- `{"action":"subscribe","topic":"inbox","subscription_id":"inbox-001"}` — только текущий пользователь.
 - `{"action":"unsubscribe","subscription_id":"sub-001"}`
 - `{"type":"subscription.ack","subscription_id":"sub-001","investigation_id":"<uuid>","last_sequence":12}`
 - `{"type":"subscription.error","subscription_id":"sub-001","error":{"code":"forbidden","message":"..."}}`
 - InvestigationEvent — валидируемый `schemas/ai-events.schema.json` (`sequence` внутри одного run).
 - Project event — `incident.created`/`incident.updated`; глобальный sequence для проекта **не гарантируется**. Должен приводить к REST re-fetch списка.
 - `heartbeat` с occurred_at поддерживает проверку живости соединения.
+- `{"type":"resync_required","reason":"gap"}` — нужна повторная синхронизация. Другие причины: `broker_lost`, `overflow`.
+
+### Project и Inbox
+
+Сначала установить подписку. После каждого `subscription.ack` (включая reconnect)
+запросить актуальное состояние открытых списков и карточек через REST. Для Inbox
+это `GET /api/v1/inbox` и `GET /api/v1/inbox/unread-count`. `inbox.changed`,
+изменения документов и инцидентов, `export.completed` и `export.failed` —
+сигналы инвалидировать соответствующие данные. В Inbox карточки экспорта имеют
+вид `export.ready` или `export.failed`, цель — `export` и идентификатор экспорта.
+
+При `resync_required` перечитать все активные подписки. Пока идёт запрос,
+объединять сигналы для одного ресурса: если пришёл хотя бы один, после ответа
+повторить чтение. Не применять ответы предыдущего соединения. При 1012
+переподключиться с задержкой и повторить подписки. Не ждать ручного обновления.
+Потеря heartbeat требует восстановления соединения. Сервер сверяет маркеры
+при продлении аренды. Разрыв между кадрами вызывает сигнал сразу, а пропуск
+последнего кадра — после двух сверок без продвижения подписки. При штатном
+интервале это около 5–10 с. Возможна лишняя сверка при перестановке, повторной
+публикации или истечении маркера. Сигнал не подтверждает применение данных UI.
 
 Все варианты и поля — в [WS JSON Schema](schemas/websocket.schema.json). Примеры — `examples/ws.*.json`.
 

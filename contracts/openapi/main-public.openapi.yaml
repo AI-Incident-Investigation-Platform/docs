@@ -1592,6 +1592,18 @@ paths:
           format: uuid
           title: Environment Id
       responses:
+        '409':
+          description: environment.has_services, environment.has_rules or environment.has_integrations
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: catalog.references_unavailable when integration links cannot be checked or concurrent validation invalidates the snapshot. Retry deletion from the start.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '204':
           description: Successful Response
         '422':
@@ -1716,6 +1728,12 @@ paths:
       summary: Update service mapping (project.manage)
       operationId: patch_api_v1_services_service_id
       responses:
+        '409':
+          description: service.has_deployments prevents moving the service
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '200':
           description: Success
           content:
@@ -1755,6 +1773,18 @@ paths:
           format: uuid
           title: Service Id
       responses:
+        '409':
+          description: service.has_deployments or service.has_links prevents deletion
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: catalog.references_unavailable when repository or document links cannot be checked or concurrent validation invalidates the snapshot. Retry deletion from the start.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '204':
           description: Successful Response
         '422':
@@ -8785,6 +8815,7 @@ components:
           type: string
           title: Status
         file_id:
+          description: Null after the requester deletes the PDF, including for a ready export.
           anyOf:
           - type: string
             format: uuid
@@ -8839,6 +8870,7 @@ components:
           format: uuid
           title: Source Event Id
         kind:
+          description: Includes export.ready and export.failed for the requester only.
           type: string
           title: Kind
         title:

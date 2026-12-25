@@ -23,6 +23,7 @@
 - `Content-Type: application/json`; trace/request correlation: `X-Request-ID` (UUID или валидный opaque), W3C `traceparent` где применимо.
 - Пагинация: `{ "items": [...], "next_cursor": null }`; `limit` 1–100 (baseline), cursor opaque; сортировка только allowlisted. Поиск пользователей и списки проектов, окружений, сервисов, API-токенов и выкаток используют `page` (от 1) и `per_page`, возвращают `items`, `page`, `per_page`, `total`, `pages`. Поиск: 20 по умолчанию, максимум 50; остальные: 50 и 200.
 - `notifications` → `projects`: `GET /internal/v1/acl/recipients?project_id=<uuid>`, служебный JWT `aud=projects`, `projects.acl.read`, только клиент `notifications`. Ответ `200` без кеширования: `{"acl_version":1,"user_ids":["<uuid>"]}` из одного снимка БД. Для отсутствующего или удаляемого проекта — версия 0 и пустой список. Ошибки авторизации — 401/403. При недоступности получатель повторяет обработку события.
+- `incidents` → `projects`: `GET /internal/v1/projects/{project_id}/health-counts`, необязательный `environment_id` (UUID). Для Overview передаётся пользовательский `Authorization: Bearer`; `projects` проверяет сессию и `project.read`. Маршрут не публикуется через gateway. Ответ `200`, `Cache-Control: no-store`, пример `{"healthy_services":2,"total_services":3}`. Оба значения — целые, `0 ≤ healthy_services ≤ total_services`. Считаются все сервисы проекта или выбранного окружения без лимита карты; здоровы только сервисы с актуальным `healthy`. Пустая выборка даёт два нуля. Ошибки: `401` без сессии, `403` без права, `404` для недоступного проекта, `422` при неверном UUID, `503` при сбое зависимости. При ошибке вызова или некорректных счётчиках Overview возвращает `503`. Сначала выкатывается `projects`, затем `incidents`; откат в обратном порядке.
 - `PATCH` меняет только явно определённые поля. Не принимать клиентские `status`, `confidence`, `reviewer_id` в произвольной записи.
 - Public write API: header `Idempotency-Key` (строка 16–128 символов; рекомендуемый UUID) для Start/Retry/Review/ingest, где обозначено. Дедуп по actor+operation+key+fingerprint; совпавший key с другим payload → 409 `idempotency_conflict`.
 - Не передавать секреты интеграций, сырые access/refresh token, пароли, OTP, chain-of-thought, скрытые prompts ни в HTTP response, ни в событиях.
@@ -277,7 +278,7 @@ Main commits `cancel_requested`, calls AI; AI cooperatively checks before next c
 **WebSocket:** `wss://host/ws/v1/events` с кукой `access_token` и проверкой `Origin`, без параметров токена в URL. `GET events` is authoritative for replay. Subscribe:
 
 ```json
-{"action":"subscribe","subscription_id":"sub-1","investigation_id":"22222222-2222-4222-8222-222222222222","after_sequence":12}
+{"action":"subscribe","topic":"investigation","subscription_id":"sub-1","investigation_id":"22222222-2222-4222-8222-222222222222","after_sequence":12}
 ```
 
 Ack:
@@ -289,6 +290,60 @@ Ack:
 Server sends exactly the sanitized persisted `InvestigationEvent` shape from §5; project summary events are separate, project-wide monotonic sequence **not guaranteed**. Permission validation both at subscribe and data publication. Heartbeat, bounded queue per browser connection, disconnect slow consumers. No guarantee of exactly-once socket delivery; dedup client by `event_id` / `(run,sequence)`.
 
 **Reconnect algorithm:** REST `GET investigation` and `GET events?after_sequence=last_applied`; fill gaps in ascending order; only then resubscribe to WS and merge duplicates. On gap `new.sequence > last_applied+1`, keep buffered and repeat REST backfill, never advance cursor past missing sequence. On WS loss show `reconnecting`, not `investigation.failed`.
+
+For Project and Inbox re-fetch after subscription ACK, reconnect and
+`resync_required`; see [client recovery](contracts/WEBSOCKET.md#project-и-inbox).
+
+### Ссылки на сервисы и окружения
+
+Внутренние POST под `/internal/v1/projects/{project_id}/catalog/` принимают
+пользовательский Bearer. `kind` — `service` или `environment`.
+
+- `content` и `integrations` → `projects`, `validate`, право `project.read`:
+  `{kind, ids}` (1–100 UUID). `204` после фиксации версий всех целей.
+  Если хотя бы одна цель отсутствует в проекте, `404` и откат. Публичный
+  отказ в привязке: `404` в content, `422` в integrations.
+- `projects` → `integrations` (окружение или сервис) и `content` (сервис),
+  `check-references`, право `project.manage`: `{kind, id}`. Ответ `200`
+  `{referenced: boolean}` после фиксации версии и проверки ссылок.
+  При наличии ссылки DELETE возвращает `409`.
+
+Оба вызова: `401` без сессии, `403` без права, `422` при неверном теле.
+До HTTP инициатор читает локальные версии и завершает транзакцию. Получатель
+меняет версии до проверки данных. После HTTP инициатор сверяет все версии
+под блокировкой до commit. При расхождении, сбое связи или неподтверждённом
+ответе запись отменяется (`503`); повторить операцию с начала.
+
+Сначала применить три миграции, затем обновить `projects`, потом `content`
+и `integrations`. На время смешанных версий приостановить удаления и дождаться
+завершения старых запросов: старые писатели не сверяют версии. Отсутствие
+`check-references` прерывает удаление с `503`. Откат в обратном порядке
+с той же паузой, таблицы версий сохранить.
+
+### Проверка алерта incidents → projects
+
+`POST /internal/v1/projects/{project_id}/alert-services`, сервисный JWT
+`projects.config.read`. Запрос: `environment_id`, `service_ids` (массив UUID),
+`external_name` (строка или null). Ответ 200: `null` для неизвестного окружения,
+иначе список сервисов контекста в этом проекте и окружении. Для Alertmanager
+точно сопоставляется `service` либо `service_name` с `external_names`, до двух
+совпадений; при нуле или неоднозначности связь не создаётся. Для нативного
+алерта любой неподтверждённый ID отклоняет весь алерт в квитанции. Сбой
+проверки — повтор. Выкатывать projects до incidents.
+
+### Недоступность БД incidents
+
+Таймаут ожидания свободного соединения SQLAlchemy в `incidents` даёт
+`503 dependency_unavailable`. Этот статус сам по себе не подтверждает
+результат записи. Перед повтором команды учитывать её идемпотентность.
+
+### Проверка цели вложения content → incidents
+
+`GET /internal/v1/projects/{project_id}/reviews/{review_id}` принимает
+пользовательский Bearer с правом `review.write`. Ответ `204` без тела
+подтверждает принадлежность Review проекту. Отсутствующий и чужой Review
+неразличимы (`404`). Ошибки: `401` без действительного токена, `403` без
+права, `422` при неверном UUID. Выкатывать incidents до content.
 
 ## 7. Права доступа внутри проекта
 
