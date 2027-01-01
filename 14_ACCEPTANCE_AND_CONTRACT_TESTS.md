@@ -39,13 +39,26 @@
 
 Given a new email, `POST /auth/register` returns 202 **without cookies** and a registered one 409; `POST /auth/login` returns 202 for a registered email and 404 for an unknown one; before OTP GET `/auth/me` returns 401; a valid 6-digit code issues the session once, and a registration code creates the account (`account_created: true`, exactly one user under parallel verify) and its profile in `users`; email change requires codes from both the current and the new email and revokes other sessions; repeat OTP returns 410/401; refresh continues existing session without another OTP; logout revokes refresh; no token ever appears in a response body; state-changing request with foreign `Origin` returns 403; project member without `review.write` cannot write a review.
 
+Восстановление Dragonfly: в снимке две сессии и аренда WS, после снимка
+одна сессия отозвана. С первого запроса оба старых пропуска дают `401`.
+Refresh на другой реплике возвращает `204` и восстанавливает доступ только
+действующей сессии; для отозванной — `401`. Старый lease не продлевается
+даже при совпадении маркера. Клиент переподключается и после ACK получает
+пропущенные изменения по REST. Сохранённые лимиты остаются в силе.
+
 ### CT-02 — Cross-project authorization
 
 Given member of Project A only, when guessing Incident UUID in B, then no read, Start, WS subscribe or Evidence source access; internal AI run with claimed scope B denied before tools. **Frontend role guard не считается security proof.**
 
+Notifications: PUT returns 405. Save over 500 pairs across PATCH requests (204), then change one pair and verify all others survive. Empty items is a no-op. Check concurrent edits to distinct pairs, rollback, 422 for duplicate pairs, missing channels or 501 items, `[]` to disable both channels and `null` to inherit. Remove a member with a project email override. GET hides it and a PATCH naming that project rejects the whole request (404), including resets. Check that new project events skip this user. Rejoin and deliver removal before and after the newer add: the override must still apply. Project cleanup must erase it even for former members.
+
+Project deletion: pause a PDF or browser upload after reservation. Start deletion and check that content reads and new writes are denied. An empty listing while the upload is pending must not produce `cleanup.completed`. Finish the PUT, interrupt the writer before compensation and repeat `project.deleting` for pending participants. Interrupt cleanup after object deletion and restart it. Verify the prefix, both quota scopes and metadata are empty before accepting completion. Repeat the same delivery and check for duplicate completion.
+
 ### CT-03 — Duplicate Start and request timeout
 
 Given same incident and Idempotency-Key, duplicate POST produces same Investigation ID; Main crash after DB commit does not lose dispatch; AI accepts same Start after simulated network timeout without spawning second executor.
+
+Manual incident and PDF export: race two identical keyed requests, lose the first response, retry after 24 h. Expect one creation response per user/project/operation, one incident number and event set or one export and render command. Changed input → 409; rollback leaves the key free; no key → distinct creations. Check access again on replay and reject deleted projects. Start, Retry, Review and status keys also remain bound until project deletion.
 
 ### CT-04 — Busy AI executor
 

@@ -157,7 +157,9 @@ paths:
       summary: Verify the one-time code of sign-in or registration and open a session
       description: The only endpoint that opens a session. Verification is atomic and one-time, bound to the
         challenge from /auth/login or /auth/register. A registration code creates the account here
-        (account_created=true) and publishes user.registered; the users service then creates the profile.
+        (account_created=true) and records user.registered in the same transaction. Only registration
+        checks broker availability before writing. Success does not wait for a publisher confirm;
+        the outbox relay publishes after commit and retries temporary failures.
         Tokens are never returned in the body; both are set as HttpOnly cookies.
       security: []
       requestBody:
@@ -205,7 +207,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '503':
-          description: Registration event not confirmed by the broker (events.unavailable); no account created
+          description: Registration broker check failed (events.unavailable); no account or session created.
+            Request a new registration code.
           content:
             application/json:
               schema:
@@ -267,8 +270,9 @@ paths:
       - Auth
       summary: Rotate the session cookies
       operationId: post_api_v1_auth_refresh
-      description: Reads the refresh_token cookie, rotates it and issues a new access_token cookie. No body in either
-        direction. A code is not required again for an already verified session.
+      description: Reads the refresh_token cookie, verifies the session in PostgreSQL and issues a new access_token
+        cookie, restoring a missing session pass. Automatically refresh once on a missing-pass 401. No body in
+        either direction. The current refresh token rotates; a previous token within the grace period only renews access.
       security: []
       responses:
         '204':
@@ -415,7 +419,8 @@ paths:
               $ref: '#/components/schemas/EmailChangeVerifyRequest'
       responses:
         '200':
-          description: Email changed; user.email_changed published, the old email is notified
+          description: Email changed; user.email_changed and a notice to the previous address committed
+            to the outbox for asynchronous delivery
           content:
             application/json:
               schema:
@@ -440,7 +445,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '503':
-          description: Event not confirmed by the broker (events.unavailable); email unchanged
+          description: Database unavailable before commit (db.unavailable); email change and outbox
+            writes rolled back
           content:
             application/json:
               schema:
@@ -583,7 +589,7 @@ paths:
       - Users
       summary: Avatar image; use avatar_url from the profile
       operationId: get_api_v1_users_user_id_avatar
-      description: avatar_url carries ?v=<version>, so the response is cached as immutable.
+      description: Legacy authenticated GET. A stale v returns 404. Only versioned responses are immutable.
       parameters:
       - name: user_id
         in: path
@@ -596,6 +602,7 @@ paths:
         required: false
         schema:
           type: string
+          format: uuid
       responses:
         '200':
           description: Image
@@ -2072,7 +2079,15 @@ paths:
       - Incidents
       summary: Manually create incident (incident.manage)
       operationId: post_api_v1_incidents
+      parameters:
+      - $ref: '#/components/parameters/CreationIdempotencyKey'
       responses:
+        '409':
+          description: Idempotency key reused with different input (incident.conflict)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '201':
           description: Accepted/created
           content:
@@ -2202,6 +2217,7 @@ paths:
         description: >-
           Optional. Same key+same body returns the stored incident view without
           applying the transition again; same key+different body -> 409.
+          Access is checked again. Keys remain bound until project deletion.
       requestBody:
         required: true
         content:
@@ -2322,7 +2338,7 @@ paths:
         description: >-
           Optional. Same key+same body returns the stored review without new
           records; same key+different body -> 409; without the key every call
-          appends a distinct review.
+          appends a distinct review. Access is checked again. Keys remain bound until project deletion.
       requestBody:
         required: true
         content:
@@ -2393,7 +2409,7 @@ paths:
           type: string
           minLength: 16
           maxLength: 128
-        description: Same key+same scoped payload returns same attempt; same key+different body -> 409
+        description: Same key+same scoped payload returns same attempt; different body -> 409. Access is checked again. Keys remain bound until project deletion.
       requestBody:
         required: true
         content:
@@ -2538,7 +2554,7 @@ paths:
           type: string
           minLength: 16
           maxLength: 128
-        description: Same key+same scoped payload returns same attempt; same key+different body -> 409
+        description: Same key+same scoped payload returns same attempt; different body -> 409. Access is checked again. Keys remain bound until project deletion.
   /api/v1/investigations/{investigation_id}/events:
     get:
       tags:
@@ -3186,7 +3202,14 @@ paths:
       - Projects
       summary: Get Avatar
       operationId: get_api_v1_projects_project_id_avatar
+      description: Legacy GET for a member or the recipient of a pending unexpired invitation to an active project. Grants no project rights.
       parameters:
+      - name: v
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
       - name: project_id
         in: path
         required: true
@@ -3214,7 +3237,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Problem'
-      security: []
+        '401':
+          description: Authentication required
+        '404':
+          description: No access, inactive project, missing avatar or stale version
   /api/v1/services/{service_id}/dependencies:
     get:
       tags:
@@ -4424,6 +4450,7 @@ paths:
       summary: Export
       operationId: post_api_v1_projects_project_id_exports
       parameters:
+      - $ref: '#/components/parameters/CreationIdempotencyKey'
       - name: project_id
         in: path
         required: true
@@ -4438,6 +4465,12 @@ paths:
             schema:
               $ref: '#/components/schemas/ContentExportCreate'
       responses:
+        '409':
+          description: Idempotency key reused with different input (conflict)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentError'
         '202':
           description: Successful Response
           content:
@@ -4648,6 +4681,7 @@ paths:
       tags:
       - Notifications
       summary: Get Preferences
+      description: Глобальные настройки и настройки проектов с действующим членством. После повторного вступления видны прежние настройки. При недоступности списка проектов — 503.
       operationId: get_api_v1_notification_preferences
       responses:
         '200':
@@ -4668,11 +4702,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HttpErrorDetail'
-    put:
+    patch:
       tags:
       - Notifications
-      summary: Put Preferences
-      operationId: put_api_v1_notification_preferences
+      summary: Patch Preferences
+      description: >-
+        Атомарно меняет только указанные пары (project_id, kind). Отсутствующий или null project_id
+        означает глобальную настройку. До 500 пар за запрос, суммарно можно больше.
+        Пустой items ничего не меняет. Повтор пары или канала — 422.
+        Недоступный проект — 404, сбой проверки членства — 503. При ошибке весь пакет отклоняется.
+      operationId: patch_api_v1_notification_preferences
       requestBody:
         required: true
         content:
@@ -4680,12 +4719,8 @@ paths:
             schema:
               $ref: '#/components/schemas/NotificationsPreferencesRequest'
       responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/NotificationsPreferencesResponse'
+        '204':
+          description: Изменения применены, тело ответа пустое.
         '422':
           description: Validation Error
           content:
@@ -5129,6 +5164,12 @@ components:
     Project:
       type: object
       properties:
+        avatar_id:
+          type: [string, 'null']
+          format: uuid
+        avatar_url:
+          type: [string, 'null']
+          description: Signed GET for the current S3 object, valid for 300 seconds. Null if absent. Refresh via the project API.
         id:
           type: string
           format: uuid
@@ -7606,8 +7647,7 @@ components:
           type:
           - string
           - 'null'
-          description: Path of the avatar image with version (/api/v1/users/{id}/avatar?v=...); null — no avatar,
-            the frontend shows initials.
+          description: Public S3 image URL with a new object UUID per upload. Null means no avatar.
         id:
           type: string
           format: uuid
@@ -7808,6 +7848,9 @@ components:
               type: string
             slug:
               type: string
+            avatar_url:
+              type: [string, 'null']
+              description: Signed S3 GET (300 seconds) only in GET /api/v1/invitations for the intended recipient while pending and unexpired. Otherwise null.
         user_id:
           type: string
           format: uuid
@@ -9045,14 +9088,19 @@ components:
           title: Project Id
         kind:
           type: string
+          enum: [incident.created, investigation.finished, review.created, member.added, integration.degraded, export.ready, export.failed, invitation.received]
           title: Kind
         channels:
-          items:
-            type: string
-            enum:
-            - inbox
-            - email
-          type: array
+          description: >-
+            Полный набор каналов для пары. [] выключает оба. null удаляет переопределение:
+            проект наследует глобальную настройку, глобальная возвращается к системному значению.
+          anyOf:
+          - type: array
+            uniqueItems: true
+            items:
+              type: string
+              enum: [inbox, email]
+          - type: 'null'
           title: Channels
       type: object
       required:
@@ -9246,6 +9294,16 @@ components:
       scheme: bearer
       bearerFormat: service JWT or opaque token
   parameters:
+    CreationIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema: {type: string, minLength: 16, maxLength: 128}
+      description: >-
+        Send from the first request. Scoped to user, project and operation until project deletion,
+        including after 24 hours. With current access, the same validated input returns the
+        original creation response (201 incident or 202 queued export) without new effects;
+        changed input returns 409. Without a key each successful request creates a new object.
     ProjectConfigProjectId:
       name: project_id
       in: path
