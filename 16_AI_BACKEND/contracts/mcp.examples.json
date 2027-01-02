@@ -1,0 +1,120 @@
+{
+  "search_logs": {
+    "call": {
+      "name": "search_logs",
+      "arguments": {
+        "project_id": "55555555-5555-4555-8555-555555555555",
+        "environment_id": "66666666-6666-4666-8666-666666666666",
+        "service_ids": [
+          "77777777-7777-4777-8777-777777777777"
+        ],
+        "from": "2026-10-19T14:05:00+00:00",
+        "to": "2026-10-19T14:40:00+00:00",
+        "query": "error",
+        "limit": 10
+      }
+    },
+    "structuredContent": {
+      "status": "ok",
+      "summary": "Одна запись",
+      "items": [
+        {
+          "log_id": "row-a1",
+          "service_id": "77777777-7777-4777-8777-777777777777",
+          "service_name": "payment-service",
+          "timestamp": "2026-10-19T14:35:08Z",
+          "level": "error",
+          "trace_id": "74b561af89c34ad3",
+          "message": "HTTP 502 httpx.ReadTimeout"
+        }
+      ],
+      "truncated": false,
+      "source_refs": [
+        {
+          "source_type": "loki",
+          "source_id": "row-a1",
+          "observed_at": "2026-10-19T14:35:08Z"
+        }
+      ]
+    }
+  },
+  "query_prometheus": {
+    "call": {
+      "name": "query_prometheus",
+      "arguments": {
+        "project_id": "55555555-5555-4555-8555-555555555555",
+        "environment_id": "66666666-6666-4666-8666-666666666666",
+        "service_ids": [
+          "77777777-7777-4777-8777-777777777777"
+        ],
+        "from": "2026-10-19T14:05:00+00:00",
+        "to": "2026-10-19T14:40:00+00:00",
+        "query_id": "http_5xx_rate",
+        "step_seconds": 60,
+        "max_series": 1
+      }
+    },
+    "structuredContent": {
+      "status": "ok",
+      "summary": "Одна запись",
+      "items": [
+        {
+          "labels": {
+            "project_id": "55555555-5555-4555-8555-555555555555",
+            "environment_id": "66666666-6666-4666-8666-666666666666",
+            "service_id": "77777777-7777-4777-8777-777777777777"
+          },
+          "points": [
+            {
+              "at": "2026-10-19T14:34:08Z",
+              "value": 0
+            },
+            {
+              "at": "2026-10-19T14:35:08Z",
+              "value": 9
+            }
+          ]
+        }
+      ],
+      "truncated": false,
+      "source_refs": [
+        {
+          "source_type": "prometheus",
+          "source_id": "http_5xx_rate",
+          "observed_at": "2026-10-19T14:35:08Z"
+        }
+      ]
+    }
+  },
+  "get_trace": {
+    "call": {
+      "name": "get_trace",
+      "arguments": {
+        "project_id": "55555555-5555-4555-8555-555555555555",
+        "environment_id": "66666666-6666-4666-8666-666666666666",
+        "trace_id": "74b561af89c34ad3"
+      }
+    },
+    "structuredContent": {
+      "status": "ok",
+      "summary": "Одна запись",
+      "items": [
+        {
+          "span_id": "71fa",
+          "operation": "http.client.request",
+          "service_name": "payment-service",
+          "started_at": "2026-10-19T14:35:05.800Z",
+          "duration_ms": 2200
+        }
+      ],
+      "truncated": false,
+      "source_refs": [
+        {
+          "source_type": "tempo",
+          "source_id": "74b561af89c34ad3",
+          "observed_at": "2026-10-19T14:35:08Z"
+        }
+      ]
+    }
+  }
+}

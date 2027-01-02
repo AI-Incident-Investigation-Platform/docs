@@ -1,0 +1,356 @@
+openapi: 3.1.0
+info:
+  title: AIIP · Внутренние операции расследований
+  version: 0.1.0
+  description: Снимок реализованных операций AI и callbacks. Экспорт RAG помечен как предложение. Используйте адрес сервиса
+    из x-provider. Версия сообщения 1.0.
+security:
+- serviceToken: []
+paths:
+  /internal/v1/investigations:
+    post:
+      operationId: start
+      x-provider: ai-backend
+      x-audience: ai-backend
+      x-scope: ai.investigations.start
+      x-status: implemented
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./wire.schema.json#/$defs/Start
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: ./wire.schema.json#/$defs/Accepted
+        '401':
+          description: Неверный токен
+        '403':
+          description: Недостаточно прав
+        '409':
+          description: Конфликт или результат ещё недоступен
+        '422':
+          description: Ошибка проверки запроса
+        '429':
+          description: Исполнитель занят
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+                minimum: 1
+        '503':
+          description: Сервис недоступен
+  /internal/v1/investigations/with-skill:
+    post:
+      operationId: startWithSkill
+      x-provider: ai-backend
+      x-audience: ai-backend
+      x-scope: ai.investigations.start
+      x-status: implemented
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./wire.schema.json#/$defs/StartWithSkill
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: ./wire.schema.json#/$defs/Accepted
+        '401':
+          description: Неверный токен
+        '403':
+          description: Недостаточно прав
+        '409':
+          description: Конфликт или результат ещё недоступен
+        '422':
+          description: Ошибка проверки запроса
+        '429':
+          description: Исполнитель занят
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+                minimum: 1
+        '503':
+          description: Сервис недоступен
+  /internal/v1/investigations/{investigation_id}:
+    get:
+      operationId: getStatus
+      x-provider: ai-backend
+      x-audience: ai-backend
+      x-scope: ai.investigations.readback
+      x-status: implemented
+      parameters:
+      - name: investigation_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema:
+                $ref: ./wire.schema.json#/$defs/Status
+        '401':
+          description: Неверный токен
+        '403':
+          description: Недостаточно прав
+        '404':
+          description: Ресурс не найден
+        '422':
+          description: Ошибка проверки запроса
+        '503':
+          description: Сервис недоступен
+  /internal/v1/investigations/{investigation_id}/cancel:
+    post:
+      operationId: cancel
+      x-provider: ai-backend
+      x-audience: ai-backend
+      x-scope: ai.investigations.cancel
+      x-status: implemented
+      parameters:
+      - name: investigation_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '202':
+          description: Cancel
+          content:
+            application/json:
+              schema:
+                $ref: ./wire.schema.json#/$defs/Cancel
+        '401':
+          description: Неверный токен
+        '403':
+          description: Недостаточно прав
+        '404':
+          description: Ресурс не найден
+        '422':
+          description: Ошибка проверки запроса
+        '503':
+          description: Сервис недоступен
+  /internal/v1/investigations/{investigation_id}/result:
+    get:
+      operationId: getResult
+      x-provider: ai-backend
+      x-audience: ai-backend
+      x-scope: ai.investigations.readback
+      x-status: implemented
+      parameters:
+      - name: investigation_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: ./wire.schema.json#/$defs/Result
+        '401':
+          description: Неверный токен
+        '403':
+          description: Недостаточно прав
+        '404':
+          description: Ресурс не найден
+        '409':
+          description: Конфликт или результат ещё недоступен
+        '422':
+          description: Ошибка проверки запроса
+        '503':
+          description: Сервис недоступен
+  /internal/v1/ai/events:
+    post:
+      operationId: acceptEvent
+      x-provider: incidents
+      x-audience: main-ai-sink
+      x-scope: incidents.ai.events
+      x-status: implemented
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./wire.schema.json#/$defs/Event
+      responses:
+        '202':
+          description: Ack
+          content:
+            application/json:
+              schema:
+                $ref: ./wire.schema.json#/$defs/Ack
+        '401':
+          description: Неверный токен
+        '403':
+          description: Недостаточно прав
+        '404':
+          description: Ресурс не найден
+        '409':
+          description: Конфликт или результат ещё недоступен
+        '422':
+          description: Ошибка проверки запроса
+        '503':
+          description: Сервис недоступен
+  /internal/v1/ai/results:
+    post:
+      operationId: acceptResult
+      x-provider: incidents
+      x-audience: main-ai-sink
+      x-scope: incidents.ai.results
+      x-status: implemented
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./wire.schema.json#/$defs/Result
+      responses:
+        '202':
+          description: Ack
+          content:
+            application/json:
+              schema:
+                $ref: ./wire.schema.json#/$defs/Ack
+        '401':
+          description: Неверный токен
+        '403':
+          description: Недостаточно прав
+        '404':
+          description: Ресурс не найден
+        '409':
+          description: Конфликт или результат ещё недоступен
+        '422':
+          description: Ошибка проверки запроса
+        '503':
+          description: Сервис недоступен
+  /internal/v1/projects/{project_id}/runbooks:
+    get:
+      operationId: getRunbookPage
+      x-provider: content
+      x-audience: content
+      x-scope: content.rag.read
+      x-status: proposed
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: environment_id
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 512
+      responses:
+        '200':
+          description: RunbookPage
+          content:
+            application/json:
+              schema:
+                $ref: ./wire.schema.json#/$defs/RunbookPage
+        '400':
+          description: Неверный курсор
+        '401':
+          description: Неверный токен
+        '403':
+          description: Недостаточно прав
+        '409':
+          description: Конфликт или результат ещё недоступен
+        '422':
+          description: Ошибка проверки запроса
+        '503':
+          description: Сервис недоступен
+  /internal/v1/projects/{project_id}/reviewed-incidents:
+    get:
+      operationId: getReviewPage
+      x-provider: incidents
+      x-audience: incidents
+      x-scope: incidents.rag.read
+      x-status: proposed
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: environment_id
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 512
+      responses:
+        '200':
+          description: ReviewPage
+          content:
+            application/json:
+              schema:
+                $ref: ./wire.schema.json#/$defs/ReviewPage
+        '400':
+          description: Неверный курсор
+        '401':
+          description: Неверный токен
+        '403':
+          description: Недостаточно прав
+        '409':
+          description: Конфликт или результат ещё недоступен
+        '422':
+          description: Ошибка проверки запроса
+        '503':
+          description: Сервис недоступен
+components:
+  securitySchemes:
+    serviceToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
