@@ -64,7 +64,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '429':
-          description: Too many codes requested for this email or client (auth.otp_rate_limited)
+          description: IP budget exhausted (rate_limited) or too many codes (auth.otp_rate_limited)
           content:
             application/json:
               schema:
@@ -127,7 +127,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '429':
-          description: Too many codes requested for this email or client (auth.otp_rate_limited)
+          description: IP budget exhausted (rate_limited) or too many codes (auth.otp_rate_limited)
           headers:
             Retry-After:
               schema:
@@ -169,6 +169,7 @@ paths:
             schema:
               $ref: '#/components/schemas/OtpVerifyRequest'
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Session opened
           headers:
@@ -248,7 +249,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '429':
-          description: Resend too early or resend limit reached (auth.otp_rate_limited)
+          description: IP budget exhausted (rate_limited) or resend restricted (auth.otp_rate_limited)
           headers:
             Retry-After:
               schema:
@@ -275,6 +276,7 @@ paths:
         either direction. The current refresh token rotates; a previous token within the grace period only renews access.
       security: []
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '204':
           description: Cookies rotated
           headers:
@@ -309,6 +311,7 @@ paths:
       description: Revokes the session of the refresh_token cookie and clears both cookies. Idempotent.
       security: []
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '204':
           description: Session revoked, cookies cleared
         '403':
@@ -331,6 +334,7 @@ paths:
       operationId: get_api_v1_auth_me
       description: Identity only. Projects and the caller's permissions in them come from the projects API.
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -387,7 +391,10 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '429':
-          description: Too many codes for one of the emails (auth.otp_rate_limited)
+          description: User budget exhausted (rate_limited) or too many codes (auth.otp_rate_limited)
+          headers:
+            Retry-After:
+              schema: {type: integer, minimum: 1}
           content:
             application/json:
               schema:
@@ -418,6 +425,7 @@ paths:
             schema:
               $ref: '#/components/schemas/EmailChangeVerifyRequest'
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Email changed; user.email_changed and a notice to the previous address committed
             to the outbox for asynchronous delivery
@@ -464,6 +472,7 @@ paths:
       summary: Own profile
       operationId: get_api_v1_users_me
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -496,6 +505,7 @@ paths:
             schema:
               $ref: '#/components/schemas/ProfileUpdate'
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -544,6 +554,7 @@ paths:
               type: string
               format: binary
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Profile with the new avatar_url
           content:
@@ -575,6 +586,7 @@ paths:
       summary: Remove own avatar
       operationId: delete_api_v1_users_me_avatar
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '204':
           description: Removed; repeating is safe
         default:
@@ -604,6 +616,7 @@ paths:
           type: string
           format: uuid
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Image
           headers:
@@ -648,6 +661,7 @@ paths:
         schema:
           $ref: '#/components/schemas/Username'
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -690,6 +704,7 @@ paths:
           maximum: 50
           default: 20
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -722,6 +737,7 @@ paths:
             type: string
             format: uuid
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -748,6 +764,7 @@ paths:
           type: string
           format: uuid
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -773,6 +790,7 @@ paths:
       summary: List accessible projects
       operationId: get_api_v1_projects
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -807,6 +825,7 @@ paths:
       summary: Create project; any signed-in user, the caller becomes its owner
       operationId: post_api_v1_projects
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '201':
           description: Accepted/created
           content:
@@ -832,6 +851,7 @@ paths:
       summary: Get project
       operationId: get_api_v1_projects_project_id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -857,6 +877,7 @@ paths:
       summary: Update project (project.manage)
       operationId: patch_api_v1_projects_project_id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -900,6 +921,7 @@ paths:
               required: [confirm_slug]
               additionalProperties: false
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '202': {$ref: '#/components/responses/ProjectDeletionOutput'}
         default: {$ref: '#/components/responses/ProjectConfigError'}
   /api/v1/projects/{project_id}/deletion:
@@ -911,6 +933,7 @@ paths:
       operationId: getProjectDeletion
       description: Owners can read ongoing progress. After deletion, the original requester can read the receipt for up to seven days.
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200': {$ref: '#/components/responses/ProjectDeletionOutput'}
         default: {$ref: '#/components/responses/ProjectConfigError'}
   /api/v1/projects/{project_id}/config:
@@ -922,6 +945,7 @@ paths:
       operationId: getProjectConfig
       description: Requires project.read. Version 0 is the default configuration; applied_version is null when application is not confirmed.
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Project configuration
           content:
@@ -937,6 +961,7 @@ paths:
       operationId: getProjectBudgets
       description: Requires project.read.
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200': {$ref: '#/components/responses/ProjectBudgetsOutput'}
         default: {$ref: '#/components/responses/ProjectConfigError'}
     put:
@@ -950,6 +975,7 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/ProjectAlertBudgets'}
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200': {$ref: '#/components/responses/ProjectBudgetsOutput'}
         default: {$ref: '#/components/responses/ProjectConfigError'}
   /api/v1/projects/{project_id}/alert-rules:
@@ -961,6 +987,7 @@ paths:
       operationId: listProjectAlertRules
       description: Requires project.read.
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Alert rules
           content:
@@ -980,6 +1007,7 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/ProjectAlertRuleWrite'}
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '201': {$ref: '#/components/responses/ProjectAlertRuleOutput'}
         default: {$ref: '#/components/responses/ProjectConfigError'}
   /api/v1/projects/{project_id}/alert-rules/{rule_id}:
@@ -995,6 +1023,7 @@ paths:
       operationId: getProjectAlertRule
       description: Requires project.read.
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200': {$ref: '#/components/responses/ProjectAlertRuleOutput'}
         default: {$ref: '#/components/responses/ProjectConfigError'}
     patch:
@@ -1008,6 +1037,7 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/ProjectAlertRuleFields'}
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200': {$ref: '#/components/responses/ProjectAlertRuleOutput'}
         default: {$ref: '#/components/responses/ProjectConfigError'}
     delete:
@@ -1016,6 +1046,7 @@ paths:
       operationId: deleteProjectAlertRule
       description: Requires project.manage.
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '204': {description: Alert rule deleted}
         default: {$ref: '#/components/responses/ProjectConfigError'}
   /api/v1/projects/{project_id}/api-tokens:
@@ -1025,6 +1056,7 @@ paths:
       summary: List project API tokens, revoked included (api_token.manage)
       operationId: get_api_v1_projects_project_id_api_tokens
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -1067,6 +1099,7 @@ paths:
         The response carries Cache-Control no-store.
       operationId: post_api_v1_projects_project_id_api_tokens
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '201':
           description: Issued
           content:
@@ -1099,6 +1132,7 @@ paths:
       summary: Revoke project API token (api_token.manage); idempotent, the token stays listed
       operationId: delete_api_v1_projects_project_id_api_tokens_token_id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '204':
           description: Revoked
         default:
@@ -1134,6 +1168,7 @@ paths:
           type: string
           format: uuid
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -1172,6 +1207,7 @@ paths:
             schema:
               $ref: '#/components/schemas/MemberUpdate'
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -1221,6 +1257,7 @@ paths:
           type: string
           format: uuid
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '204':
           description: Removed
         '403':
@@ -1261,6 +1298,7 @@ paths:
           type: string
           format: uuid
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -1287,6 +1325,7 @@ paths:
           type: string
           format: uuid
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -1320,6 +1359,7 @@ paths:
             schema:
               $ref: '#/components/schemas/InvitationCreate'
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '201':
           description: Invited
           content:
@@ -1376,6 +1416,7 @@ paths:
           type: string
           format: uuid
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '204':
           description: Revoked
         '404':
@@ -1397,6 +1438,7 @@ paths:
       summary: Own pending invitations
       operationId: get_api_v1_invitations
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -1423,6 +1465,7 @@ paths:
           type: string
           format: uuid
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -1461,6 +1504,7 @@ paths:
           type: string
           format: uuid
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '204':
           description: Declined
         '404':
@@ -1488,6 +1532,7 @@ paths:
       summary: List environments in project
       operationId: get_api_v1_projects_project_id_environments
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -1528,6 +1573,7 @@ paths:
       summary: Create environment (project.manage)
       operationId: post_api_v1_projects_project_id_environments
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '201':
           description: Accepted/created
           content:
@@ -1560,6 +1606,7 @@ paths:
       summary: Update environment (project.manage)
       operationId: patch_api_v1_environments_environment_id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -1599,6 +1646,7 @@ paths:
           format: uuid
           title: Environment Id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '409':
           description: environment.has_services, environment.has_rules or environment.has_integrations
           content:
@@ -1632,6 +1680,7 @@ paths:
       summary: List configured services
       operationId: get_api_v1_projects_project_id_services
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -1678,6 +1727,7 @@ paths:
       summary: Register configured service (project.manage)
       operationId: post_api_v1_projects_project_id_services
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '201':
           description: Accepted/created
           content:
@@ -1710,6 +1760,7 @@ paths:
       summary: Get service configuration
       operationId: get_api_v1_services_service_id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -1735,6 +1786,7 @@ paths:
       summary: Update service mapping (project.manage)
       operationId: patch_api_v1_services_service_id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '409':
           description: service.has_deployments prevents moving the service
           content:
@@ -1780,6 +1832,7 @@ paths:
           format: uuid
           title: Service Id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '409':
           description: service.has_deployments or service.has_links prevents deletion
           content:
@@ -1813,6 +1866,7 @@ paths:
       summary: Current bounded health summary
       operationId: get_api_v1_services_service_id_health
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -1839,6 +1893,7 @@ paths:
       summary: Read-only service dependencies
       operationId: get_api_v1_projects_project_id_topology
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -1871,6 +1926,7 @@ paths:
       summary: Search deployments in project
       operationId: get_api_v1_projects_project_id_deployments
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -1924,6 +1980,7 @@ paths:
       summary: Deployment history for service
       operationId: get_api_v1_services_service_id_deployments
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -1965,6 +2022,7 @@ paths:
       summary: Deployment detail
       operationId: get_api_v1_deployments_deployment_id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -1991,6 +2049,7 @@ paths:
       summary: Search, filter, sort incidents
       operationId: get_api_v1_incidents
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -2082,6 +2141,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/CreationIdempotencyKey'
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '409':
           description: Idempotency key reused with different input (incident.conflict)
           content:
@@ -2113,6 +2173,7 @@ paths:
       summary: Incident detail including linked investigation
       operationId: get_api_v1_incidents_incident_id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -2158,6 +2219,7 @@ paths:
             schema:
               $ref: '#/components/schemas/IncidentsIncidentPatch'
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Successful Response
           content:
@@ -2189,6 +2251,7 @@ paths:
       summary: Resolve/reopen incident (incident.manage)
       operationId: patch_api_v1_incidents_incident_id_status
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -2244,6 +2307,7 @@ paths:
       x-optional-permissions: [report.read]
       operationId: get_api_v1_incidents_incident_id_timeline
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -2279,6 +2343,7 @@ paths:
       x-required-permissions: [report.read]
       operationId: get_api_v1_incidents_incident_id_reviews
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -2310,6 +2375,7 @@ paths:
       summary: Create human root-cause review (review.write)
       operationId: post_api_v1_incidents_incident_id_reviews
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '201':
           description: Accepted/created
           content:
@@ -2353,6 +2419,7 @@ paths:
       summary: List all runs for incident
       operationId: get_api_v1_incidents_incident_id_investigations
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -2378,6 +2445,7 @@ paths:
       summary: Start a new AI investigation (asynchronous; investigation.run)
       operationId: post_api_v1_incidents_incident_id_investigations
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '202':
           description: Accepted/created
           content:
@@ -2424,6 +2492,7 @@ paths:
       summary: List investigation runs
       operationId: get_api_v1_investigations
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -2471,6 +2540,7 @@ paths:
       summary: Get investigation state
       operationId: get_api_v1_investigations_investigation_id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -2497,6 +2567,7 @@ paths:
       summary: Request cooperative cancel (investigation.run)
       operationId: post_api_v1_investigations_investigation_id_cancel
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '202':
           description: Accepted/created
           content:
@@ -2523,6 +2594,7 @@ paths:
       summary: New run with new investigation ID (investigation.run)
       operationId: post_api_v1_investigations_investigation_id_retry
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '202':
           description: Accepted/created
           content:
@@ -2564,6 +2636,7 @@ paths:
       x-required-permissions: [report.read]
       operationId: get_api_v1_investigations_investigation_id_events
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -2600,6 +2673,7 @@ paths:
       summary: Up to three hypotheses
       operationId: get_api_v1_investigations_investigation_id_hypotheses
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -2626,6 +2700,7 @@ paths:
       summary: Evidence cards/links
       operationId: get_api_v1_investigations_investigation_id_evidence
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -2660,6 +2735,7 @@ paths:
       summary: Evidence detail with sanitised excerpt
       operationId: get_api_v1_evidence_evidence_id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -2686,6 +2762,7 @@ paths:
       summary: Structured RCA report, 404 until available
       operationId: get_api_v1_investigations_investigation_id_report
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -2712,6 +2789,7 @@ paths:
       summary: Dashboard summary for permitted scope
       operationId: get_api_v1_overview
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -2753,6 +2831,7 @@ paths:
       summary: Bounded filtered Loki log search (P1)
       operationId: post_api_v1_telemetry_logs_search
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -2778,6 +2857,7 @@ paths:
       summary: Bounded Prometheus metric query (P1)
       operationId: post_api_v1_telemetry_metrics_query
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -2803,6 +2883,7 @@ paths:
       summary: Search traces in Tempo (P1)
       operationId: get_api_v1_telemetry_traces
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -2854,6 +2935,7 @@ paths:
       summary: Read span waterfall (P1)
       operationId: get_api_v1_telemetry_traces_trace_id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -2889,6 +2971,7 @@ paths:
       summary: List connected integrations (integration.manage)
       operationId: get_api_v1_integrations
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -2923,6 +3006,7 @@ paths:
       summary: Register connection (integration.manage)
       operationId: post_api_v1_integrations
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '201':
           description: Accepted/created
           content:
@@ -2948,6 +3032,7 @@ paths:
       summary: Safe integration configuration, no secrets
       operationId: get_api_v1_integrations_integration_id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -2973,6 +3058,7 @@ paths:
       summary: Update connection (integration.manage)
       operationId: patch_api_v1_integrations_integration_id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -3004,6 +3090,7 @@ paths:
       summary: Remove connection (integration.manage)
       operationId: delete_api_v1_integrations_integration_id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '204':
           description: Accepted/created
         default:
@@ -3026,6 +3113,7 @@ paths:
       summary: Test connection without exposing secrets (integration.manage)
       operationId: post_api_v1_integrations_integration_id_test
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Success
           content:
@@ -3052,6 +3140,7 @@ paths:
       summary: Generic external alert ingestion
       operationId: post_api_v1_ingest_alerts
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '202':
           description: Accepted/created
           content:
@@ -3080,6 +3169,7 @@ paths:
       summary: Ingest deployment events
       operationId: post_api_v1_ingest_deployments
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '202':
           description: Accepted/created
           content:
@@ -3108,6 +3198,7 @@ paths:
       summary: Prometheus Alertmanager native webhook
       operationId: post_api_v1_ingest_alertmanager
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '202':
           description: All alerts confirmed by the broker. Receipt IDs follow the input order.
           content:
@@ -3154,6 +3245,7 @@ paths:
           contentMediaType: application/octet-stream
           title: Body
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '204':
           description: Successful Response
         '422':
@@ -3183,6 +3275,7 @@ paths:
           format: uuid
           title: Project Id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '204':
           description: Successful Response
         '422':
@@ -3218,6 +3311,7 @@ paths:
           format: uuid
           title: Project Id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Successful Response
           content:
@@ -3256,6 +3350,7 @@ paths:
           format: uuid
           title: Service Id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Successful Response
           content:
@@ -3302,6 +3397,7 @@ paths:
             schema:
               $ref: '#/components/schemas/ProjectsDependencyWriteRequest'
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '204':
           description: Successful Response
         '422':
@@ -3337,6 +3433,7 @@ paths:
           format: uuid
           title: To Service Id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '204':
           description: Successful Response
         '422':
@@ -3366,6 +3463,7 @@ paths:
           format: uuid
           title: Project Id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Successful Response
           content:
@@ -3405,6 +3503,7 @@ paths:
             schema:
               $ref: '#/components/schemas/ProjectsTransferRequest'
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '204':
           description: Successful Response
         '422':
@@ -3434,6 +3533,7 @@ paths:
           format: uuid
           title: Receipt Id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Successful Response
           content:
@@ -3488,6 +3588,7 @@ paths:
           - type: 'null'
           title: Cursor
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Successful Response
           content:
@@ -3513,6 +3614,7 @@ paths:
       summary: Integration Types
       operationId: get_api_v1_integration_types
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Successful Response
           content:
@@ -3558,6 +3660,7 @@ paths:
           - type: 'null'
           title: Cursor
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Successful Response
           content:
@@ -3591,6 +3694,7 @@ paths:
             schema:
               $ref: '#/components/schemas/IntegrationsRepositoryWrite'
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '201':
           description: Successful Response
           content:
@@ -3631,6 +3735,7 @@ paths:
           - type: 'null'
           title: Cursor
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Successful Response
           content:
@@ -3666,6 +3771,7 @@ paths:
           format: uuid
           title: Id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Successful Response
           content:
@@ -3704,6 +3810,7 @@ paths:
             schema:
               $ref: '#/components/schemas/IntegrationsRepositoryPatch'
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Successful Response
           content:
@@ -3736,6 +3843,7 @@ paths:
           format: uuid
           title: Id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '204':
           description: Successful Response
         '422':
@@ -3806,6 +3914,7 @@ paths:
           - type: 'null'
           title: Cursor
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Successful Response
           content:
@@ -3846,6 +3955,7 @@ paths:
             schema:
               $ref: '#/components/schemas/ContentDocumentCreate'
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '201':
           description: Successful Response
           content:
@@ -3889,6 +3999,7 @@ paths:
           format: uuid
           title: Document Id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Successful Response
           content:
@@ -3937,6 +4048,7 @@ paths:
             schema:
               $ref: '#/components/schemas/ContentDocumentPatch'
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Successful Response
           content:
@@ -3991,6 +4103,7 @@ paths:
           format: uuid
           title: Document Id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '204':
           description: Successful Response
         '422':
@@ -4028,6 +4141,7 @@ paths:
           format: uuid
           title: Document Id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Successful Response
           content:
@@ -4067,6 +4181,7 @@ paths:
           type: integer
           title: Version
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Successful Response
           content:
@@ -4116,6 +4231,7 @@ paths:
           format: uuid
           title: Target Id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '204':
           description: Successful Response
         '422':
@@ -4167,6 +4283,7 @@ paths:
           format: uuid
           title: Target Id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '204':
           description: Successful Response
         '422':
@@ -4204,6 +4321,7 @@ paths:
             schema:
               $ref: '#/components/schemas/ContentUploadCreate'
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '201':
           description: Successful Response
           content:
@@ -4245,6 +4363,7 @@ paths:
           format: uuid
           title: File Id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Successful Response
           content:
@@ -4286,6 +4405,7 @@ paths:
           format: uuid
           title: File Id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Successful Response
           content:
@@ -4318,6 +4438,7 @@ paths:
           format: uuid
           title: File Id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '204':
           description: Successful Response
         '422':
@@ -4368,6 +4489,7 @@ paths:
           format: uuid
           title: File Id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '204':
           description: Successful Response
         '422':
@@ -4419,6 +4541,7 @@ paths:
           format: uuid
           title: File Id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '204':
           description: Successful Response
         '422':
@@ -4465,6 +4588,7 @@ paths:
             schema:
               $ref: '#/components/schemas/ContentExportCreate'
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '409':
           description: Idempotency key reused with different input (conflict)
           content:
@@ -4512,6 +4636,7 @@ paths:
           format: uuid
           title: Export Id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Successful Response
           content:
@@ -4573,6 +4698,7 @@ paths:
           default: 50
           title: Limit
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Successful Response
           content:
@@ -4598,6 +4724,7 @@ paths:
       summary: Count
       operationId: get_api_v1_inbox_unread_count
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Successful Response
           content:
@@ -4629,6 +4756,7 @@ paths:
             schema:
               $ref: '#/components/schemas/NotificationsReadRequest'
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Successful Response
           content:
@@ -4662,6 +4790,7 @@ paths:
           format: uuid
           title: Item Id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '204':
           description: Successful Response
         '422':
@@ -4684,6 +4813,7 @@ paths:
       description: Глобальные настройки и настройки проектов с действующим членством. После повторного вступления видны прежние настройки. При недоступности списка проектов — 503.
       operationId: get_api_v1_notification_preferences
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Successful Response
           content:
@@ -4719,6 +4849,7 @@ paths:
             schema:
               $ref: '#/components/schemas/NotificationsPreferencesRequest'
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '204':
           description: Изменения применены, тело ответа пустое.
         '422':
@@ -4748,6 +4879,7 @@ paths:
           format: uuid
           title: Project Id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Successful Response
           content:
@@ -4786,6 +4918,7 @@ paths:
             schema:
               $ref: '#/components/schemas/NotificationsWebhookCreate'
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '201':
           description: Successful Response
           content:
@@ -4834,6 +4967,7 @@ paths:
             schema:
               $ref: '#/components/schemas/NotificationsWebhookPatch'
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Successful Response
           content:
@@ -4875,6 +5009,7 @@ paths:
           format: uuid
           title: Hook Id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '204':
           description: Successful Response
         '422':
@@ -4904,6 +5039,7 @@ paths:
           format: uuid
           title: Hook Id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '202':
           description: Successful Response
           content:
@@ -4939,6 +5075,7 @@ paths:
           format: uuid
           title: Hook Id
       responses:
+        '429': {$ref: '#/components/responses/RateLimited'}
         '200':
           description: Successful Response
           content:
@@ -4959,6 +5096,16 @@ paths:
                 $ref: '#/components/schemas/HttpErrorDetail'
 components:
   responses:
+    RateLimited:
+      description: Request budget exhausted. Traefik may return plain text for its separate IP limit.
+      headers:
+        Retry-After:
+          schema: {type: integer, minimum: 1}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Problem'}
+        text/plain:
+          schema: {type: string}
     ProjectDeletionOutput:
       description: Project deletion progress or completed receipt
       content:
